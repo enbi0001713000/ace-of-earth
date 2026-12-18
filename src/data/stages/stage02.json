@@ -4,8 +4,8 @@
   "mission": "defense",
   "theme": "harbor-dusk",
   "wingmen": ["mio", "shota"],
-  "parTime": 240,
-  "targetScore": 2600,
+  "parTime": 270,
+  "targetScore": 3100,
   "enemyFireInterval": 2.52,
   "enemyStatMul": 1.04,
   "protectedHp": 800,
@@ -13,15 +13,16 @@
   "waves": [
     { "groups": [
       { "kind": "bomber", "count": 4, "position": [-600, 500, -3500], "formation": "line", "target": "protected" },
-      { "kind": "fighter", "count": 2, "position": [600, 800, -3200], "formation": "line" }
+      { "kind": "fighter", "count": 3, "position": [600, 800, -3200], "formation": "line" }
     ] },
     { "groups": [
-      { "kind": "bomber", "count": 2, "position": [-3400, 500, -1200], "formation": "line", "target": "protected" },
-      { "kind": "bomber", "count": 2, "position": [3400, 500, -1200], "formation": "line", "target": "protected", "delay": 8 },
+      { "kind": "bomber", "count": 3, "position": [-3400, 500, -1200], "formation": "line", "target": "protected" },
+      { "kind": "bomber", "count": 3, "position": [3400, 500, -1200], "formation": "line", "target": "protected", "delay": 8 },
       { "kind": "fighter", "count": 4, "position": [0, 900, -3200], "formation": "vee" }
     ] },
     { "boss": true, "groups": [
       { "kind": "heavyBomber", "count": 1, "position": [0, 550, -3600], "formation": "line", "target": "protected" },
+      { "kind": "bomber", "count": 2, "position": [-3000, 500, -2600], "formation": "line", "target": "protected", "delay": 10 },
       { "kind": "fighter", "count": 4, "position": [0, 900, -3300], "formation": "vee" }
     ] }
   ]

@@ -121,7 +121,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: non
 .hud-objective .obj-bar i { background: #6fb7ff; }
 .hud-speed, .hud-alt { position: absolute; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; align-items: center; }
 .hud-speed { left: 24%; }
-.hud-alt { right: 24%; }
+.hud-alt { right: max(24%, calc(var(--safe-right) + 196px)); } /* clear of the touch button column */
 .hud-speed b, .hud-alt b { font-size: 18px; font-variant-numeric: tabular-nums; }
 .hud-reticle { position: absolute; width: 34px; height: 34px; margin: -17px 0 0 -17px; border: 2px solid var(--hud); border-radius: 50%; }
 .hud-reticle::before, .hud-reticle::after { content: ''; position: absolute; background: var(--hud); }

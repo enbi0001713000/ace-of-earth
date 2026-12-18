@@ -121,9 +121,12 @@ describe('World', () => {
 
   test('a checkpoint is recorded when wave 2 begins and restores its missiles', () => {
     const w = makeWorld(1);
-    w.step(NEUTRAL_INPUT);
-    killAll(w);
-    const ev = run(w, 3.5);
+    // Shoot down wave 1 (its delayed pair included) as it arrives, until wave 2 begins.
+    const ev: WorldEvent[] = [];
+    for (let i = 0; i < 60 * 30 && !ev.some((e) => e.type === 'waveStart' && e.index === 1); i++) {
+      killAll(w);
+      ev.push(...w.step(NEUTRAL_INPUT));
+    }
     expect(ev).toContainEqual({ type: 'waveStart', index: 1, boss: false });
     expect(ev.some((e) => e.type === 'checkpoint')).toBe(true);
     const missilesAtCheckpoint = w.hud().missiles;
@@ -132,7 +135,7 @@ describe('World', () => {
     w.restoreCheckpoint();
     expect(w.hud().missiles).toBe(missilesAtCheckpoint);
     expect(w.hud().wave).toBe(2);
-    expect(w.score).toBe(400);
+    expect(w.score).toBe(600); // wave 1's six fighters
   });
 
   test('clearing every wave of stage 1 wins the intercept', () => {
@@ -202,5 +205,14 @@ describe('World', () => {
     const ev = w.step(NEUTRAL_INPUT);
     expect(ev).toContainEqual({ type: 'missionEnd', status: 'won' });
     expect(w.status).toBe('won');
+  });
+
+  test('god mode (debug) keeps the player at full HP under fire', () => {
+    const w = new World({ stage: STAGES[0], difficulty: 'hard', aircraft: AIRCRAFT[0], assists: NONE, rng: seeded(), god: true });
+    w.step(NEUTRAL_INPUT);
+    w.applyDamage(w.player, 500, 'enemy');
+    run(w, 1);
+    expect(w.player.hp).toBe(w.player.maxHp);
+    expect(w.status).toBe('running');
   });
 });

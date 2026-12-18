@@ -105,12 +105,75 @@ async function checkFlow(browser) {
   if (await page.locator('[data-stage="2"]').isDisabled()) throw new Error('stage 2 should open after clearing stage 1');
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('ace-of-earth/save')));
   if (!saved.records['1']) throw new Error('the stage 1 record was not saved');
+  // Progress survives closing and reopening the page (design doc chapter 9, phase 1).
+  await page.reload();
+  await page.click('[data-testid=title]');
+  await page.click('[data-menu=story]');
+  if (await page.locator('[data-stage="2"]').isDisabled()) throw new Error('stage 2 should stay open after a reload');
   if (errors.length) throw new Error(`errors in the flow:\n${errors.join('\n')}`);
-  console.log(`     flow: stage 1 cleared with rank ${rank}`);
+  console.log(`     flow: stage 1 cleared with rank ${rank}; stage 2 still open after a reload`);
   await page.close();
 }
 
-export const CHECKS = [['title', checkTitle], ['render', checkRender], ['audio', checkAudio], ['battle', checkBattle], ['flow', checkFlow]];
+/** HUD parts and touch buttons in view: none overlap (2 px gap) and all stay on screen (Review Focus 3). */
+const DYNAMIC = new Set(['root', 'vignette', 'arrows', 'toast', 'lock', 'nose', 'missile-arrow', 'warning', 'boundary']);
+async function checkOverlap(browser) {
+  const sizes = [
+    { name: '667x375', viewport: { width: 667, height: 375 }, touch: true },
+    { name: '844x390 notch', viewport: { width: 844, height: 390 }, touch: true, safe: true },
+    { name: '1280x720', viewport: { width: 1280, height: 720 }, touch: false },
+  ];
+  for (const size of sizes) {
+    const ctx = await browser.newContext({ viewport: size.viewport, hasTouch: size.touch, isMobile: size.touch, deviceScaleFactor: 1 });
+    const page = await ctx.newPage();
+    const errors = watchErrors(page);
+    await page.goto(`${BASE}?debug=battle&stage=2`);
+    await page.locator('[data-hud=hp]').waitFor({ state: 'visible', timeout: 20000 });
+    if (size.safe) await page.addStyleTag({ content: ':root { --safe-left: 47px !important; --safe-right: 47px !important; --safe-bottom: 21px !important; }' });
+    // The longest kind of radio line, so the subtitle panel is part of the check.
+    await page.evaluate(() => window.__aoe.radio.push([{ speaker: 'tachibana', text: '全機に告ぐ。港湾施設が落ちれば、この海域の補給線は断たれる。何としても守り抜け。爆撃機を最優先で叩け！' }]));
+    await page.waitForTimeout(500);
+    const boxes = await page.evaluate((dynamic) => {
+      const out = [];
+      for (const el of document.querySelectorAll('[data-hud], [data-control]')) {
+        const name = el.getAttribute('data-hud') ?? `control:${el.getAttribute('data-control')}`;
+        if (dynamic.includes(name)) continue;
+        const cs = getComputedStyle(el);
+        if (cs.display === 'none' || cs.visibility === 'hidden' || Number(cs.opacity) === 0) continue;
+        const r = el.getBoundingClientRect();
+        if (r.width < 1 || r.height < 1) continue;
+        out.push({ name, el, l: r.left, t: r.top, r: r.right, b: r.bottom });
+      }
+      const problems = [];
+      for (const a of out) {
+        if (a.l < 0 || a.t < 0 || a.r > innerWidth || a.b > innerHeight) problems.push(`${a.name} is off screen (${Math.round(a.l)},${Math.round(a.t)})-(${Math.round(a.r)},${Math.round(a.b)})`);
+      }
+      for (let i = 0; i < out.length; i++) {
+        for (let j = i + 1; j < out.length; j++) {
+          const a = out[i], b = out[j];
+          if (a.el.contains(b.el) || b.el.contains(a.el)) continue;
+          if (a.l < b.r + 2 && b.l < a.r + 2 && a.t < b.b + 2 && b.t < a.b + 2) problems.push(`${a.name} overlaps ${b.name}`);
+        }
+      }
+      return { problems, names: out.map((o) => o.name) };
+    }, [...DYNAMIC]);
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/overlap-${size.viewport.width}.png` });
+    if (errors.length) throw new Error(`errors at ${size.name}:\n${errors.join('\n')}`);
+    if (boxes.problems.length) throw new Error(`${size.name}: ${boxes.problems.join('; ')}`);
+    console.log(`     ${size.name}: ${boxes.names.length} parts, no overlap`);
+    await ctx.close();
+  }
+  // Upright phone: the battle pauses and asks to rotate.
+  const ctx = await browser.newContext({ viewport: { width: 375, height: 667 }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 });
+  const page = await ctx.newPage();
+  await page.goto(`${BASE}?debug=battle&stage=2`);
+  await page.locator('[data-overlay=pause]').waitFor({ timeout: 20000 });
+  if (!(await page.locator('.portrait-notice').isVisible())) throw new Error('portrait notice is not shown on an upright phone');
+  console.log('     375x667 portrait: paused with the rotate notice');
+  await ctx.close();
+}
+
+export const CHECKS = [['title', checkTitle], ['render', checkRender], ['audio', checkAudio], ['battle', checkBattle], ['flow', checkFlow], ['overlap', checkOverlap]];
 
 async function main() {
   const server = await preview({ preview: { port: PORT, strictPort: true }, logLevel: 'warn' });

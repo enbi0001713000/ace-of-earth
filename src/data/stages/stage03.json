@@ -8,7 +8,7 @@
   "targetScore": 1900,
   "enemyFireInterval": 2.44,
   "enemyStatMul": 1.08,
-  "protectedHp": 600,
+  "protectedHp": 800,
   "escortSpeed": 60,
   "escortPath": [[0, 450, 2600], [-2200, 450, 1200], [-1800, 450, -1500], [1200, 450, -2300], [2800, 450, -200], [1500, 450, 2200]],
   "waves": [
@@ -22,7 +22,7 @@
     ] },
     { "startsAfter": 70, "boss": true, "groups": [
       { "kind": "leader", "count": 1, "position": [3200, 1000, 1500], "formation": "line" },
-      { "kind": "fighter", "count": 4, "position": [3000, 900, 1800], "formation": "vee", "target": "protected" }
+      { "kind": "fighter", "count": 3, "position": [3000, 900, 1800], "formation": "vee", "target": "protected" }
     ] }
   ]
 }

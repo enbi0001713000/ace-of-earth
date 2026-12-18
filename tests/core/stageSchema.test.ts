@@ -12,7 +12,7 @@ describe('stage data', () => {
 
   test('protected HP stays within 600-1000', () => {
     const hps = STAGES.filter((s) => s.protectedHp !== undefined).map((s) => s.protectedHp!);
-    expect(hps).toEqual([800, 600]);
+    expect(hps).toEqual([800, 800]);
     for (const hp of hps) {
       expect(hp).toBeGreaterThanOrEqual(600);
       expect(hp).toBeLessThanOrEqual(1000);

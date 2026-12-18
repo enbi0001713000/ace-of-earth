@@ -101,6 +101,8 @@ export interface WorldOptions {
   aircraft: AircraftDef;
   assists: Assists;
   rng?: () => number;
+  /** Debug/tuning only (`&god=1`): the player takes no damage. */
+  god?: boolean;
 }
 
 interface Pilot {
@@ -222,6 +224,7 @@ export class World {
   private checkpointScore = 0;
   private readonly queued: WorldEvent[] = [];
   private forcedWin = false;
+  private readonly god: boolean;
 
   constructor(o: WorldOptions) {
     this.stage = o.stage;
@@ -229,6 +232,7 @@ export class World {
     this.aircraft = o.aircraft;
     this.assists = o.assists;
     this.rng = o.rng ?? Math.random;
+    this.god = o.god ?? false;
     this.waves = new WaveDirector(o.stage.waves, TUNING.waveGap);
     this.missilesLeft = o.aircraft.missiles;
 
@@ -590,6 +594,7 @@ export class World {
   }
 
   private hurtPlayer(damage: number, ev: WorldEvent[]): void {
+    if (this.god) return;
     this.player.hp = Math.max(0, this.player.hp - damage);
     ev.push({ type: 'playerHit', damage });
   }

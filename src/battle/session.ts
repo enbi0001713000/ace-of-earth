@@ -31,7 +31,9 @@ export interface BattleContext {
   /** Opens the settings screen over the battle and resolves with the saved settings. */
   onSettings: () => Promise<Settings>;
   /** Debug/smoke builds only: receives the live world and renderer. */
-  onDebug?: (handles: { world: World; renderer: GameRenderer }) => void;
+  onDebug?: (handles: { world: World; renderer: GameRenderer; radio: RadioPanel }) => void;
+  /** Debug/tuning only (`&god=1`): the player takes no damage. */
+  god?: boolean;
 }
 
 const RADAR_RANGE = 3000;
@@ -56,13 +58,13 @@ export function runBattle(ctx: BattleContext, stage: StageDef, difficulty: Diffi
   ensurePortraitNotice();
 
   const renderer = new GameRenderer(canvas, stage.theme);
-  const world = new World({ stage, difficulty, aircraft, assists: resolveAssists(settings, difficulty) });
+  const world = new World({ stage, difficulty, aircraft, assists: resolveAssists(settings, difficulty), god: ctx.god });
   const mode: 'touch' | 'pc' = matchMedia('(pointer: coarse)').matches ? 'touch' : 'pc';
   const hud = new Hud(host);
   const radio = new RadioPanel(hud.element);
   const scheduler = new RadioScheduler(SCRIPTS[stage.no]?.radio ?? []);
   const stepper = new FixedStepper();
-  ctx.onDebug?.({ world, renderer });
+  ctx.onDebug?.({ world, renderer, radio });
 
   let view = settings.defaultView;
   renderer.setView(view);

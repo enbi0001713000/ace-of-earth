@@ -123,7 +123,7 @@ function hudShowcase(root: HTMLElement, warn: string | null): void {
   window.__aoe = { drawCalls: () => renderer.drawCalls };
 }
 
-/** `?debug=battle&stage=1&difficulty=normal&aircraft=EF-01`: straight into a sortie with default settings. */
+/** `?debug=battle&stage=1&difficulty=normal&aircraft=EF-01[&god=1]`: straight into a sortie with default settings. */
 async function battleDebug(root: HTMLElement, params: URLSearchParams): Promise<void> {
   root.innerHTML = '';
   const stage = STAGES.find((s) => s.no === Number(params.get('stage'))) ?? STAGES[0];
@@ -141,8 +141,9 @@ async function battleDebug(root: HTMLElement, params: URLSearchParams): Promise<
         audio,
         settings,
         onSettings: async () => settings,
-        onDebug: ({ world, renderer }) => {
-          window.__aoe = { drawCalls: () => renderer.drawCalls, world, renderer };
+        god: params.get('god') === '1',
+        onDebug: ({ world, renderer, radio }) => {
+          window.__aoe = { drawCalls: () => renderer.drawCalls, world, renderer, radio };
         },
       },
       stage,

@@ -1,11 +1,31 @@
 import { describe, expect, test } from 'vitest';
+import type { WaveDef } from '../../src/core/types';
 import { WaveDirector, type WaveEvent } from '../../src/core/waves';
 import { STAGES } from '../../src/data';
 
+// A fixed copy of the original stage-1 layout, so tuning the real stage data never breaks these
+// mechanics tests: wave 0 has one undelayed group, wave 1 has a group delayed by 6 s, wave 2 is the boss.
+const FIXTURE: WaveDef[] = [
+  { groups: [{ kind: 'fighter', count: 4, position: [0, 800, -2200], formation: 'vee' }] },
+  {
+    groups: [
+      { kind: 'fighter', count: 3, position: [-2200, 900, -1500], formation: 'line' },
+      { kind: 'fighter', count: 3, position: [2200, 700, -1800], formation: 'line', delay: 6 },
+    ],
+  },
+  {
+    boss: true,
+    groups: [
+      { kind: 'leader', count: 1, position: [0, 1000, -2800], formation: 'line' },
+      { kind: 'fighter', count: 2, position: [0, 1000, -2600], formation: 'vee' },
+    ],
+  },
+];
+
 const types = (evs: WaveEvent[]) => evs.map((e) => (e.type === 'waveStart' ? `start${e.index}${e.boss ? 'B' : ''}` : e.type === 'spawn' ? `spawn${e.wave}:${e.group.kind}x${e.group.count}` : 'cleared'));
 
-describe('WaveDirector (stage 1)', () => {
-  const stage1 = STAGES[0];
+describe('WaveDirector (stage-1 layout)', () => {
+  const stage1 = { waves: FIXTURE };
 
   test('first update starts wave 0 and spawns its undelayed groups', () => {
     const d = new WaveDirector(stage1.waves, 3);
@@ -64,7 +84,7 @@ describe('WaveDirector (stage 3 startsAfter)', () => {
 });
 
 test('restart replays the chosen wave from its start', () => {
-  const d = new WaveDirector(STAGES[0].waves, 3);
+  const d = new WaveDirector(FIXTURE, 3);
   d.update(0, 0);
   d.update(1, 0);
   d.update(4, 0);
