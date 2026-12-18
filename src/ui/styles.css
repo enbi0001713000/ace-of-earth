@@ -91,3 +91,79 @@ html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: non
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.55);
 }
+
+/* ---- battle HUD ---- */
+.hud {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 10;
+  color: #eaf6ff;
+  font: 600 14px/1.25 system-ui, 'Hiragino Sans', 'Noto Sans JP', sans-serif;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+  --hud: #8ff0c4;
+  --warn: #ff4b4b;
+}
+.hud .lbl { font-size: 11px; letter-spacing: 0.08em; opacity: 0.85; }
+.hud .lbl.gap { margin-left: 10px; }
+.hud .bar { position: relative; height: 8px; background: rgba(0, 0, 0, 0.45); border: 1px solid rgba(255, 255, 255, 0.6); border-radius: 4px; overflow: hidden; }
+.hud .bar i { position: absolute; inset: 0 auto 0 0; width: 100%; background: var(--hud); }
+.hud-status { position: absolute; top: calc(var(--safe-top) + 10px); left: calc(var(--safe-left) + 14px); width: 180px; }
+.hud-hp { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
+.hud-hp .bar { flex: 1; height: 10px; }
+.hud-hp.low .bar i { background: var(--warn); }
+.hud-row b { font-size: 16px; }
+.hud .pips { position: relative; letter-spacing: 1px; }
+.hud .pips::after { content: ''; position: absolute; left: 0; bottom: -3px; height: 2px; width: var(--recharge, 0%); max-width: 100%; background: #ffd36b; }
+.hud-objective { position: absolute; top: calc(var(--safe-top) + 12px); left: 50%; transform: translateX(-50%); max-width: 34vw; text-align: center; white-space: nowrap; }
+.hud-objective .obj-text { overflow: hidden; text-overflow: ellipsis; }
+.hud-objective .obj-bar { margin-top: 4px; width: 100%; min-width: 120px; }
+.hud-objective .obj-bar i { background: #6fb7ff; }
+.hud-speed, .hud-alt { position: absolute; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; align-items: center; }
+.hud-speed { left: 24%; }
+.hud-alt { right: 24%; }
+.hud-speed b, .hud-alt b { font-size: 18px; font-variant-numeric: tabular-nums; }
+.hud-reticle { position: absolute; width: 34px; height: 34px; margin: -17px 0 0 -17px; border: 2px solid var(--hud); border-radius: 50%; }
+.hud-reticle::before, .hud-reticle::after { content: ''; position: absolute; background: var(--hud); }
+.hud-reticle::before { left: 50%; top: -9px; bottom: -9px; width: 2px; margin-left: -1px; }
+.hud-reticle::after { top: 50%; left: -9px; right: -9px; height: 2px; margin-top: -1px; }
+.hud-lock { display: none; position: absolute; width: 54px; height: 54px; margin: -27px 0 0 -27px; border: 2px solid #ffe066; border-radius: 50%; transform: scale(calc(1.6 - 0.6 * var(--progress, 0))); }
+.hud-lock.locked { border: 3px solid var(--warn); border-radius: 4px; transform: rotate(45deg) scale(0.8); }
+.hud-nose { display: none; position: absolute; transform: translate(-50%, -50%); color: #ffd400; font-size: 26px; }
+.hud-arrow { display: none; position: absolute; z-index: 2; width: 0; height: 0; border-top: 9px solid transparent; border-bottom: 9px solid transparent; border-left: 16px solid var(--warn); }
+.hud-arrow[data-kind='protected'] { border-left-color: #6fb7ff; }
+.hud-arrow[data-kind='boss'] { border-left-width: 22px; border-top-width: 12px; border-bottom-width: 12px; }
+.hud-vignette { position: absolute; inset: 0; opacity: 0; transition: opacity 0.15s; box-shadow: inset 0 0 90px 20px rgba(255, 40, 40, 0.75); }
+.hud.warn-locked .hud-vignette { opacity: 0.45; animation: hud-blink 0.5s steps(2) infinite; }
+.hud.warn-incoming .hud-vignette { opacity: 1; }
+.hud-warning { display: none; position: absolute; top: 30%; left: 50%; transform: translateX(-50%); color: var(--warn); font-size: 26px; letter-spacing: 0.3em; font-weight: 800; }
+.hud.warn-incoming .hud-warning { display: block; animation: hud-blink 0.3s steps(2) infinite; }
+.hud-missile-arrow { display: none; position: absolute; z-index: 2; width: 0; height: 0; border-top: 14px solid transparent; border-bottom: 14px solid transparent; border-left: 26px solid var(--warn); }
+.hud-boundary { display: none; position: absolute; top: calc(30% + 36px); left: 50%; transform: translateX(-50%); color: #ffb347; font-size: 16px; white-space: nowrap; }
+.hud-toast { position: absolute; top: calc(50% + 36px); left: 50%; transform: translateX(-50%); font-size: 20px; letter-spacing: 0.2em; opacity: 0; color: #9ff2ff; }
+.hud-toast.show { animation: hud-toast 2.2s ease-out; }
+.hud-radar { position: absolute; left: 50%; bottom: calc(var(--safe-bottom) + 10px); transform: translateX(-50%); width: 124px; height: 124px; }
+.hud-radar svg { width: 100%; height: 100%; }
+.hud-radar .radar-ring { fill: rgba(4, 18, 30, 0.45); stroke: rgba(143, 240, 196, 0.7); stroke-width: 1.2; }
+.hud-radar .radar-ring.inner { fill: none; stroke-opacity: 0.35; }
+.hud-radar .radar-self { fill: #fff; }
+.hud-radar .blip-enemy, .hud-radar .blip-boss { fill: #ff5a5a; stroke: #000; stroke-width: 0.8; }
+.hud-radar .blip-ally { fill: #69c8ff; stroke: #000; stroke-width: 0.8; }
+.hud-radar .blip-protected { fill: #ffffff; stroke: #2f6fde; stroke-width: 2; }
+.hud-radar .blip-missile { fill: #ffd36b; }
+.hud-radar .clamped { opacity: 0.55; }
+.hud-radio { position: absolute; top: calc(var(--safe-top) + 64px); left: calc(var(--safe-left) + 14px); max-width: min(46vw, 460px); display: none; align-items: flex-start; gap: 10px; padding: 8px 12px 8px 8px; background: rgba(6, 14, 28, 0.62); border-left: 3px solid #6fb7ff; border-radius: 6px; }
+.hud-radio.show { display: flex; }
+.hud-radio .radio-face { width: 48px; height: 48px; border-radius: 6px; object-fit: cover; flex: none; background: #223; }
+.hud-radio .radio-name { font-size: 12px; color: #9fd0ff; margin-bottom: 2px; }
+.hud-radio .radio-text { font-size: 15px; font-weight: 500; }
+@media (max-height: 500px) {
+  .hud-radio { max-width: 38vw; }
+  .hud-radio .radio-face { width: 40px; height: 40px; }
+  .hud-radio .radio-text { font-size: 13px; }
+  .hud-warning { font-size: 20px; letter-spacing: 0.2em; }
+  .hud-toast { font-size: 17px; }
+  .hud-boundary { font-size: 14px; }
+}
+@keyframes hud-blink { 50% { opacity: 0.25; } }
+@keyframes hud-toast { 0% { opacity: 0; } 12% { opacity: 1; } 75% { opacity: 1; } 100% { opacity: 0; } }

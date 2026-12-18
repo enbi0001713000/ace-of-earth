@@ -3,6 +3,9 @@ import { THEME_IDS, type ThemeId } from './core/types';
 import { GameRenderer } from './render/renderer';
 import { buildModel, type ModelId } from './render/models';
 import { AudioEngine, type BgmMood, type Loop, type Sfx } from './audio/engine';
+import { Hud } from './ui/hud/hud';
+import { RadioPanel } from './ui/hud/radio';
+import { TouchControls } from './ui/input/touchControls';
 
 declare global {
   interface Window {
@@ -74,12 +77,59 @@ function audioCheck(root: HTMLElement): void {
   });
 }
 
+/** `?debug=hud&warn=incoming|locked`: the HUD and touch buttons over a still sky, with made-up values, for layout checks. */
+function hudShowcase(root: HTMLElement, warn: string | null): void {
+  const canvas = fullCanvas(root);
+  const renderer = new GameRenderer(canvas, 'ocean-day');
+  renderer.camera.position.set(0, 600, 0);
+  renderer.camera.lookAt(new THREE.Vector3(0, 590, -100));
+  const hud = new Hud(root);
+  const radio = new RadioPanel(hud.element);
+  radio.push([{ speaker: 'hikari', text: '敵編隊、方位020から接近中。数は六。ファルコン隊、迎撃を開始してください。' }]);
+  const touch = new TouchControls(root);
+  touch.showStick('leftStick', { origin: { x: 130, y: innerHeight - 150 }, cur: { x: 160, y: innerHeight - 175 } }, 70);
+  const warning = warn === 'incoming' || warn === 'locked' ? warn : 'none';
+  hud.update(
+    {
+      hp: 62, maxHp: 100, missiles: 18, flares: 2, flareRecharge: 0.4, speed: 182, altitude: 604,
+      lock: { targetId: 7, progress: 0.6, locked: false }, warning, incomingDir: null,
+      objective: '', protected: { hp: 640, max: 1000 }, escortProgress: null, wave: 2,
+      boundary: { warning: warn === 'boundary', secondsLeft: 7.2 }, enemiesLeft: 5,
+    },
+    [
+      { onScreen: false, x: 0.95, y: 0.3, angle: 0.3, kind: 'enemy' },
+      { onScreen: false, x: -0.6, y: -0.95, angle: -2, kind: 'boss' },
+      { onScreen: false, x: -0.95, y: 0.5, angle: 2.7, kind: 'protected' },
+    ],
+    [
+      { x: 0.2, y: -0.5, kind: 'enemy', clamped: false },
+      { x: -0.7, y: 0.7, kind: 'enemy', clamped: true },
+      { x: 0.1, y: 0.3, kind: 'ally', clamped: false },
+      { x: -0.2, y: 0.35, kind: 'ally', clamped: false },
+      { x: 0, y: 0.6, kind: 'protected', clamped: false },
+      { x: 0.4, y: -0.1, kind: 'missile', clamped: false },
+    ],
+    { x: 0.12, y: 0.08 },
+    { lockNdc: { x: 0.35, y: 0.2 }, missileArrow: { onScreen: false, x: 0.2, y: -0.95, angle: -1.4 } },
+  );
+  hud.toast('チェックポイント');
+  const resize = () => renderer.resize(root.clientWidth || innerWidth, root.clientHeight || innerHeight);
+  resize();
+  addEventListener('resize', resize);
+  renderer.render();
+  window.__aoe = { drawCalls: () => renderer.drawCalls };
+}
+
 /** Handles `?debug=…` URLs; returns false when the URL is not a debug URL. */
 export function runDebug(params: URLSearchParams, root: HTMLElement): boolean {
   const mode = params.get('debug');
   if (mode === 'render') {
     const t = params.get('theme') as ThemeId | null;
     renderShowcase(root, t && (THEME_IDS as readonly string[]).includes(t) ? t : 'ocean-day');
+    return true;
+  }
+  if (mode === 'hud') {
+    hudShowcase(root, params.get('warn'));
     return true;
   }
   if (mode === 'audio') {
