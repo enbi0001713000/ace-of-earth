@@ -18,7 +18,7 @@ const RADAR_R = 56;
 
 const pct = (ndc: number, invert = false) => `${((invert ? 1 - ndc : ndc + 1) / 2) * 100}%`;
 
-function blipShape(kind: BlipKind, clamped: boolean): SVGElement {
+function blipShape(kind: BlipKind): SVGElement {
   let el: SVGElement;
   const s = kind === 'boss' ? 7 : kind === 'missile' ? 2 : 4.5;
   if (kind === 'enemy' || kind === 'boss') {
@@ -34,7 +34,6 @@ function blipShape(kind: BlipKind, clamped: boolean): SVGElement {
     el = document.createElementNS(SVG_NS, 'circle');
     el.setAttribute('r', String(s));
   }
-  el.setAttribute('class', `blip blip-${kind}${clamped ? ' clamped' : ''}`);
   return el;
 }
 
@@ -43,6 +42,9 @@ export class Hud {
   private readonly el: HTMLElement;
   private readonly q: <T extends HTMLElement = HTMLElement>(name: string) => T;
   private readonly arrowPool: HTMLElement[] = [];
+  /** Radar markers are reused frame to frame, one pool per marker kind. */
+  private readonly blipPool = new Map<BlipKind, SVGElement[]>();
+  private readonly refs = new Map<string, HTMLElement>();
   private readonly radarGroup: SVGGElement;
   private readonly last = new Map<string, string>();
   private toastTimer: ReturnType<typeof setTimeout> | null = null;
@@ -71,7 +73,8 @@ export class Hud {
       <div class="hud-toast" data-hud="toast"></div>
       <div class="hud-radar" data-hud="radar"></div>`;
     root.appendChild(this.el);
-    this.q = <T extends HTMLElement>(name: string) => this.el.querySelector(`[data-hud="${name}"]`) as T;
+    // Looked up once, then cached: update() runs every frame.
+    this.q = <T extends HTMLElement>(name: string) => this.ref(name, () => this.el.querySelector(`[data-hud="${name}"]`)) as T;
 
     const svg = document.createElementNS(SVG_NS, 'svg');
     svg.setAttribute('viewBox', `${-RADAR_R - 4} ${-RADAR_R - 4} ${(RADAR_R + 4) * 2} ${(RADAR_R + 4) * 2}`);
@@ -82,6 +85,20 @@ export class Hud {
     this.radarGroup = document.createElementNS(SVG_NS, 'g');
     svg.appendChild(this.radarGroup);
     this.q('radar').appendChild(svg);
+  }
+
+  private ref(key: string, find: () => Element | null): HTMLElement {
+    let el = this.refs.get(key);
+    if (!el) {
+      el = find() as HTMLElement;
+      this.refs.set(key, el);
+    }
+    return el;
+  }
+
+  /** A child of a HUD part, cached like the parts themselves. */
+  private sub(name: string, selector: string): HTMLElement {
+    return this.ref(`${name} ${selector}`, () => this.q(name).querySelector(selector));
   }
 
   /** Root element for panels that live inside the HUD (radio subtitles). */
@@ -103,7 +120,7 @@ export class Hud {
   }
 
   update(s: HudState, arrows: HudArrow[], blips: Blip[], noseNdc: { x: number; y: number } | null, extras: HudExtras = {}): void {
-    const hpBar = this.q('hp').querySelector('i') as HTMLElement;
+    const hpBar = this.sub('hp', 'i');
     const hpRatio = Math.max(0, s.hp / s.maxHp);
     hpBar.style.width = `${hpRatio * 100}%`;
     this.q('hp').classList.toggle('low', hpRatio < 0.3);
@@ -111,8 +128,8 @@ export class Hud {
     const pips = '●'.repeat(s.flares) + '○'.repeat(Math.max(0, 3 - s.flares));
     this.text('flares', this.q('flares'), pips);
     this.q('flares').style.setProperty('--recharge', `${Math.round(s.flareRecharge * 100)}%`);
-    (this.q('speed').querySelector('b') as HTMLElement).textContent = String(Math.round(s.speed));
-    (this.q('altitude').querySelector('b') as HTMLElement).textContent = String(Math.round(s.altitude));
+    this.text('speed', this.sub('speed', 'b'), String(Math.round(s.speed)));
+    this.text('altitude', this.sub('altitude', 'b'), String(Math.round(s.altitude)));
 
     // Objective line and protected/escort bar.
     let obj = `目標：敵 残り ${s.enemiesLeft}`;
@@ -121,10 +138,10 @@ export class Hud {
     } else if (s.protected) {
       obj = `施設 HP ${Math.ceil(s.protected.hp)} ／ 敵 残り ${s.enemiesLeft}`;
     }
-    this.text('objective', this.q('objective').querySelector('.obj-text') as HTMLElement, obj);
-    const objBar = this.q('objective').querySelector('.obj-bar') as HTMLElement;
+    this.text('objective', this.sub('objective', '.obj-text'), obj);
+    const objBar = this.sub('objective', '.obj-bar');
     objBar.style.display = s.protected ? 'block' : 'none';
-    if (s.protected) (objBar.querySelector('i') as HTMLElement).style.width = `${(s.protected.hp / s.protected.max) * 100}%`;
+    if (s.protected) this.sub('objective', '.obj-bar i').style.width = `${(s.protected.hp / s.protected.max) * 100}%`;
 
     // Reticle, lock box and nose marker.
     // undefined = screen centre; null = hidden (e.g. while looking around).
@@ -175,12 +192,24 @@ export class Hud {
   }
 
   private updateRadar(blips: Blip[]): void {
-    const g = this.radarGroup;
-    while (g.firstChild) g.removeChild(g.firstChild);
+    const used = new Map<BlipKind, number>();
     for (const b of blips) {
-      const el = blipShape(b.kind, b.clamped);
+      const n = used.get(b.kind) ?? 0;
+      used.set(b.kind, n + 1);
+      let pool = this.blipPool.get(b.kind);
+      if (!pool) this.blipPool.set(b.kind, (pool = []));
+      let el = pool[n];
+      if (!el) {
+        el = blipShape(b.kind);
+        this.radarGroup.appendChild(el);
+        pool.push(el);
+      }
+      el.setAttribute('class', `blip blip-${b.kind}${b.clamped ? ' clamped' : ''}`);
       el.setAttribute('transform', `translate(${(b.x * RADAR_R).toFixed(1)} ${(b.y * RADAR_R).toFixed(1)})`);
-      g.appendChild(el);
+      el.style.display = '';
+    }
+    for (const [kind, pool] of this.blipPool) {
+      for (let i = used.get(kind) ?? 0; i < pool.length; i++) pool[i].style.display = 'none';
     }
   }
 

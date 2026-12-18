@@ -196,7 +196,7 @@ export class World {
   private readonly stage: StageDef;
   private readonly difficulty: Difficulty;
   readonly aircraft: AircraftDef;
-  private readonly assists: Assists;
+  private assists: Assists;
   private readonly rng: () => number;
   private readonly waves: WaveDirector;
   private readonly terrain = (x: number, z: number) => this.terrainHeight(x, z);
@@ -343,6 +343,11 @@ export class World {
       ev.push({ type: 'missionEnd', status });
     }
     return ev;
+  }
+
+  /** Settings changed from the pause menu apply at once (design doc 6.7). */
+  setAssists(a: Assists): void {
+    this.assists = a;
   }
 
   /** Debug/smoke only: the next step ends the mission as won. */

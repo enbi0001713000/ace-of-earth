@@ -119,6 +119,16 @@ describe('World', () => {
     expect(w.step(NEUTRAL_INPUT).length).toBeGreaterThan(0);
   });
 
+  test('assists changed mid-sortie (pause-menu settings) apply at once', () => {
+    const w = makeWorld(1);
+    w.flight.bank = 0.6;
+    run(w, 1);
+    expect(w.flight.bank).toBeCloseTo(0.6); // auto-level is off
+    w.setAssists({ ...NONE, autoLevel: true });
+    run(w, 1);
+    expect(Math.abs(w.flight.bank)).toBeLessThan(0.3);
+  });
+
   test('a checkpoint is recorded when wave 2 begins and restores its missiles', () => {
     const w = makeWorld(1);
     // Shoot down wave 1 (its delayed pair included) as it arrives, until wave 2 begins.

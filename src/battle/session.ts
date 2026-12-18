@@ -9,12 +9,12 @@ import type { AircraftDef, Difficulty, StageDef } from '../core/types';
 import { SCRIPTS, TUNING } from '../data';
 import { forwardOf } from '../game/flight';
 import type { FlightInput } from '../game/input';
-import { World, type WorldEvent } from '../game/world';
+import { World, type HudState, type WorldEvent } from '../game/world';
 import { QualityController, type QualityLevel } from '../render/quality';
 import { GameRenderer } from '../render/renderer';
 import { Hud, type HudArrow } from '../ui/hud/hud';
 import { offscreenArrow } from '../ui/hud/offscreen';
-import { radarBlips, type BlipKind } from '../ui/hud/radar';
+import { blipKindOf, radarBlips, type BlipKind } from '../ui/hud/radar';
 import { RadioPanel } from '../ui/hud/radio';
 import { InputManager } from '../ui/input/inputManager';
 import { ensurePortraitNotice, isTouchPortrait, showBanner, showOverlay, type OverlayKind } from '../ui/screens/overlays';
@@ -158,8 +158,7 @@ export function runBattle(ctx: BattleContext, stage: StageDef, difficulty: Diffi
     }
   };
 
-  const updateSounds = () => {
-    const s = world.hud();
+  const updateSounds = (s: HudState) => {
     if (s.warning !== warning) {
       warning = s.warning;
       audio.stopLoop(warning === 'locked' ? 'warnMissile' : 'warnLock');
@@ -173,14 +172,13 @@ export function runBattle(ctx: BattleContext, stage: StageDef, difficulty: Diffi
     audio.setEngine(Math.max(0, Math.min(1, (world.flight.speed - minSpeed) / (maxSpeed - minSpeed))));
   };
 
-  const updateHud = () => {
-    const s = world.hud();
-    if (phase !== 'running') s.warning = 'none'; // no alarm under the pause/downed menus
+  const updateHud = (state: HudState) => {
+    const s: HudState = phase === 'running' ? state : { ...state, warning: 'none' }; // no alarm under the menus
     const arrows: HudArrow[] = [];
     const objs: { pos: Vector3; kind: BlipKind }[] = [];
     for (const e of world.entities) {
       if (!e.alive || e === world.player) continue;
-      const kind: BlipKind = e.team === 'enemy' ? (e.kind === 'leader' ? 'boss' : 'enemy') : e.kind === 'wingman' ? 'ally' : 'protected';
+      const kind = blipKindOf(e);
       objs.push({ pos: e.pos, kind });
       if (kind !== 'ally') arrows.push({ ...offscreenArrow(renderer.project(e.pos), ARROW_MARGIN), kind });
     }
@@ -245,31 +243,31 @@ export function runBattle(ctx: BattleContext, stage: StageDef, difficulty: Diffi
       }
     }
 
+    const s = world.hud(); // once per frame: sounds, radio and HUD share it
     if (phase === 'running' || phase === 'ending') {
-      const s = world.hud();
       pushRadio({ type: 'time', t: world.time });
       pushRadio({ type: 'hp', target: 'player', ratio: s.hp / s.maxHp });
       if (s.protected) pushRadio({ type: 'hp', target: 'protected', ratio: s.protected.hp / s.protected.max });
       radio.update(dt);
-      if (phase === 'running') updateSounds();
+      if (phase === 'running') updateSounds(s);
     }
 
     renderer.sync(world, stepper.alpha);
     renderer.render();
-    updateHud();
+    updateHud(s);
   };
 
   function beginEnd(kind: OverlayKind): void {
     phase = 'ending';
     endKind = kind;
     endTimer = END_DELAY;
-    input.releaseAll();
+    input.setActive(false);
     stopWarnings();
   }
 
   async function victory(): Promise<void> {
     phase = 'ending';
-    input.releaseAll();
+    input.setActive(false);
     stopWarnings();
     audio.stopLoop('engine');
     audio.playBgm('victory');
@@ -289,11 +287,11 @@ export function runBattle(ctx: BattleContext, stage: StageDef, difficulty: Diffi
     if (phase === 'done' || phase === 'paused') return;
     if (kind === 'pause' && phase !== 'running') return;
     phase = 'paused';
-    input.releaseAll();
+    input.setActive(false);
     stopWarnings();
     audio.suspend();
     for (;;) {
-      const choice = await showOverlay(host, kind);
+      const choice = await showOverlay(host, kind, { escResumes: !input.usesMouseFlight });
       if (phase !== 'paused') return; // finished meanwhile
       if (choice === 'settings') {
         settings = await ctx.onSettings();
@@ -314,14 +312,17 @@ export function runBattle(ctx: BattleContext, stage: StageDef, difficulty: Diffi
     audio.resume();
     last = performance.now();
     phase = 'running';
-    input.requestPointerLock();
+    input.setActive(true);
+    input.requestPointerLock(); // inside the 再開 click, so the browser allows it
     if (isTouchPortrait()) void pause('pause');
   }
 
   function applySettings(): void {
     audio.setVolumes(settings.bgmVolume, settings.sfxVolume);
+    world.setAssists(resolveAssists(settings, difficulty));
     input.dispose();
     input = makeInput();
+    input.setActive(phase === 'running');
     quality = makeQuality();
     renderer.applyQuality(quality.current);
   }
@@ -342,6 +343,9 @@ export function runBattle(ctx: BattleContext, stage: StageDef, difficulty: Diffi
       if (phase === 'running') void pause('pause');
     }
   };
+  const onBlur = () => {
+    if (phase === 'running') void pause('pause'); // another window took focus (Alt+Tab, a second monitor)
+  };
   const onResize = () => {
     renderer.resize(canvas.clientWidth || innerWidth, canvas.clientHeight || innerHeight);
     if (phase === 'running' && isTouchPortrait()) void pause('pause');
@@ -349,6 +353,7 @@ export function runBattle(ctx: BattleContext, stage: StageDef, difficulty: Diffi
   document.addEventListener('visibilitychange', onVisibility);
   document.addEventListener('pointerlockchange', onPointerLock);
   addEventListener('resize', onResize);
+  addEventListener('blur', onBlur);
 
   function finish(o: BattleOutcome): void {
     if (phase === 'done') return;
@@ -357,6 +362,7 @@ export function runBattle(ctx: BattleContext, stage: StageDef, difficulty: Diffi
     document.removeEventListener('visibilitychange', onVisibility);
     document.removeEventListener('pointerlockchange', onPointerLock);
     removeEventListener('resize', onResize);
+    removeEventListener('blur', onBlur);
     input.dispose();
     hud.dispose();
     renderer.dispose();
