@@ -26,7 +26,7 @@ export interface FighterMemory {
 }
 
 const UP = new Vector3(0, 1, 0);
-const STEER_GAIN = 2;
+const STEER_GAIN = 5;
 const GUN_RANGE = 600;
 const GUN_CONE = (8 * Math.PI) / 180;
 const MISSILE_RANGE = 2000;
