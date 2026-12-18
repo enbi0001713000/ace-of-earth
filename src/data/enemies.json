@@ -1,0 +1,6 @@
+{
+  "fighter": { "kind": "fighter", "hp": 30, "points": 100, "speed": 150, "turnRate": 0.8, "gunDamage": 4, "missileDamage": 18, "bombDamage": 0, "firesMissiles": true, "radius": 12 },
+  "bomber": { "kind": "bomber", "hp": 90, "points": 150, "speed": 110, "turnRate": 0.4, "gunDamage": 3, "missileDamage": 0, "bombDamage": 60, "firesMissiles": false, "radius": 20 },
+  "leader": { "kind": "leader", "hp": 300, "points": 1000, "speed": 175, "turnRate": 1.0, "gunDamage": 5, "missileDamage": 20, "bombDamage": 0, "firesMissiles": true, "radius": 14 },
+  "heavyBomber": { "kind": "heavyBomber", "hp": 600, "points": 1000, "speed": 95, "turnRate": 0.3, "gunDamage": 4, "missileDamage": 0, "bombDamage": 120, "firesMissiles": false, "radius": 34 }
+}

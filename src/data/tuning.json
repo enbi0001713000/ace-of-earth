@@ -1,0 +1,9 @@
+{
+  "flight": { "cruise": 160, "min": 90, "max": 260, "accel": 60, "pitchRate": 1.1, "turnRate": 0.9, "maxBank": 1.2, "bankRate": 2.5, "autoLevelRate": 1.5, "collisionAssistAltitude": 60, "groundBounceDamage": 10, "areaRadius": 4000, "ceiling": 2500, "autoReturnAfter": 10 },
+  "gun": { "rate": 12, "bulletSpeed": 900, "range": 1100, "aimAssistRad": 0.06 },
+  "lock": { "coneRad": 0.2618, "range": 2500, "time": 0.8 },
+  "missile": { "speed": 420, "turnRate": 2.2, "ttl": 8, "damage": 60, "enemySpeed": 360, "enemyTurnRate": 1.6 },
+  "flare": { "maxCharges": 3, "rechargeSec": 20, "hardTurnEvadeChance": 0.3 },
+  "enemy": { "baseMissileInterval": 8 },
+  "waveGap": 3
+}
