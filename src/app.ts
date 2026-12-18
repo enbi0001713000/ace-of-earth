@@ -210,14 +210,22 @@ export class App {
   }
 }
 
-/** localStorage, or an in-memory stand-in when the browser refuses it (the save code still never throws). */
+/**
+ * localStorage, or, when the browser refuses it outright, a store that reads nothing and refuses
+ * every write. The game keeps its progress in memory either way; a refused write makes writeSave
+ * report the failure, so the player is told once that progress will not be kept.
+ */
 export function browserStore(): KeyValueStore {
   try {
     const ls = window.localStorage;
     ls.getItem('ace-of-earth/probe');
     return ls;
   } catch {
-    const m = new Map<string, string>();
-    return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => void m.set(k, v) };
+    return {
+      getItem: () => null,
+      setItem: () => {
+        throw new Error('storage is not available');
+      },
+    };
   }
 }

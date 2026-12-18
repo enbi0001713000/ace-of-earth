@@ -1,6 +1,6 @@
 import { Vector3 } from 'three';
 import { describe, expect, test } from 'vitest';
-import { radarBlips } from '../../src/ui/hud/radar';
+import { blipKindOf, radarBlips } from '../../src/ui/hud/radar';
 
 const player = { pos: new Vector3(100, 500, 200), forward: new Vector3(0, 0, -1) };
 const at = (dx: number, dz: number) => new Vector3(100 + dx, 300, 200 + dz);
@@ -31,5 +31,17 @@ describe('radarBlips', () => {
     const [b] = radarBlips(east, [{ pos: at(1500, 0), kind: 'enemy' }], 3000);
     expect(b.x).toBeCloseTo(0);
     expect(b.y).toBeCloseTo(-0.5);
+  });
+});
+
+describe('blipKindOf', () => {
+  test('both boss types (stage 1 leader, stage 2 heavy bomber) get the boss marker', () => {
+    expect(blipKindOf({ team: 'enemy', kind: 'leader' })).toBe('boss');
+    expect(blipKindOf({ team: 'enemy', kind: 'heavyBomber' })).toBe('boss');
+    expect(blipKindOf({ team: 'enemy', kind: 'bomber' })).toBe('enemy');
+    expect(blipKindOf({ team: 'enemy', kind: 'fighter' })).toBe('enemy');
+    expect(blipKindOf({ team: 'ally', kind: 'wingman' })).toBe('ally');
+    expect(blipKindOf({ team: 'ally', kind: 'transport' })).toBe('protected');
+    expect(blipKindOf({ team: 'ally', kind: 'facility' })).toBe('protected');
   });
 });

@@ -31,3 +31,9 @@ export function radarBlips(player: { pos: Vector3; forward: Vector3 }, objs: { p
     return { x: x + 0, y: y + 0, kind: o.kind, clamped };
   });
 }
+
+/** Radar/arrow marker for an entity: both boss types get the larger boss marker (stage 1 leader, stage 2 heavy bomber). */
+export function blipKindOf(e: { team: 'ally' | 'enemy'; kind: string }): BlipKind {
+  if (e.team === 'enemy') return e.kind === 'leader' || e.kind === 'heavyBomber' ? 'boss' : 'enemy';
+  return e.kind === 'wingman' ? 'ally' : 'protected';
+}

@@ -173,14 +173,174 @@ async function checkOverlap(browser) {
   await ctx.close();
 }
 
-export const CHECKS = [['title', checkTitle], ['render', checkRender], ['audio', checkAudio], ['battle', checkBattle], ['flow', checkFlow], ['overlap', checkOverlap]];
+/** Pointer-lock stand-in: headless Chromium cannot lock the pointer, so record requests and act like the browser. */
+function stubPointerLock() {
+  window.__pl = { req: 0, exit: 0, el: null };
+  const changed = () => document.dispatchEvent(new Event('pointerlockchange'));
+  Object.defineProperty(Document.prototype, 'pointerLockElement', { configurable: true, get: () => window.__pl.el });
+  Element.prototype.requestPointerLock = function () {
+    window.__pl.req++;
+    window.__pl.el = this;
+    changed();
+    return Promise.resolve();
+  };
+  Document.prototype.exitPointerLock = function () {
+    window.__pl.exit++;
+    if (window.__pl.el) {
+      window.__pl.el = null;
+      changed();
+    }
+  };
+  // Like a real browser, Esc releases the lock and the page never sees that key press.
+  addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && window.__pl.el) {
+      e.stopImmediatePropagation();
+      e.preventDefault();
+      window.__pl.el = null;
+      changed();
+    }
+  }, true);
+}
+
+/** Title -> story -> stage 1 -> EF-01 -> sortie, skipping the briefing; resolves once the HUD is up. */
+async function startStage1(page) {
+  await page.click('[data-menu=story]');
+  await page.click('[data-stage="1"]');
+  await page.click('[data-aircraft="EF-01"]');
+  await page.click('[data-action=sortie]');
+  await page.click('[data-dialogue-action=skip]');
+  await page.click('[data-confirm=yes]');
+  await page.locator('[data-hud=hp]').waitFor({ state: 'visible', timeout: 10000 });
+  await page.waitForFunction(() => window.__aoe && window.__aoe.world && window.__aoe.world.time > 0.5);
+}
+
+/** Mouse flight (Review Focus 4): menus release the pointer, menu clicks never re-lock it, Esc does not resume. */
+async function checkPointerLock(browser) {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
+  const errors = watchErrors(page);
+  await page.addInitScript(stubPointerLock);
+  await page.goto(`${BASE}?debug=app`);
+  await page.click('[data-testid=title]');
+  await page.click('[data-menu=settings]');
+  await page.click('[data-seg=pcControl][data-value=mouse]');
+  await page.click('[data-action=back]');
+  await startStage1(page);
+  const pl = () => page.evaluate(() => ({ req: window.__pl.req, exit: window.__pl.exit, locked: !!window.__pl.el }));
+  await page.click('.game-canvas');
+  if (!(await pl()).locked) throw new Error('clicking the battle did not lock the pointer');
+  // Esc: the browser drops the lock and the game pauses.
+  await page.keyboard.press('Escape');
+  await page.locator('[data-overlay=pause]').waitFor({ timeout: 3000 });
+  const before = await pl();
+  await page.click('[data-choice=settings]');
+  await page.locator('[data-seg=pcControl]').first().waitFor();
+  if ((await pl()).req !== before.req) throw new Error('clicking 設定 on the pause menu asked for the pointer lock again');
+  await page.click('[data-action=back]');
+  await page.locator('[data-overlay=pause]').waitFor({ timeout: 3000 });
+  // Esc cannot take the lock back (it is not a user gesture), so in mouse mode it must not resume.
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(300);
+  if (!(await page.locator('[data-overlay=pause]').isVisible())) throw new Error('Esc resumed mouse flight without the pointer lock');
+  await page.click('[data-choice=resume]');
+  if (!(await pl()).locked) throw new Error('再開 did not take the pointer lock back');
+  // Shot down while locked: the downed menu must release the pointer so its buttons can be clicked.
+  await page.evaluate(() => { window.__aoe.world.player.hp = 0; });
+  await page.locator('[data-overlay=downed]').waitFor({ timeout: 5000 });
+  if ((await pl()).locked) throw new Error('the downed menu left the pointer locked');
+  await page.click('[data-choice=withdraw]');
+  await page.locator('[data-stage="1"]').waitFor({ timeout: 5000 });
+  if (errors.length) throw new Error(`errors with mouse flight:\n${errors.join('\n')}`);
+  console.log('     mouse flight: menus release the pointer; Esc on the pause menu waits for a click');
+  await page.close();
+}
+
+/** Storage refused outright (Review Focus 5): play goes on and the player is told once that progress will not be kept. */
+async function checkStorageRefused(browser) {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
+  const errors = watchErrors(page);
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'localStorage', { configurable: true, get() { throw new DOMException('denied', 'SecurityError'); } });
+  });
+  await page.goto(`${BASE}?debug=app`);
+  await page.click('[data-testid=title]');
+  await startStage1(page);
+  await page.evaluate(() => window.__aoe.forceWin());
+  await page.locator('[data-dialogue-action=skip]').click({ timeout: 10000 });
+  await page.click('[data-confirm=yes]');
+  await page.locator('[data-rank]').waitFor({ timeout: 10000 });
+  await page.locator('.app-notice').waitFor({ state: 'visible', timeout: 3000 }).catch(() => {
+    throw new Error('no notice that progress cannot be saved');
+  });
+  if (errors.length) throw new Error(`errors without storage:\n${errors.join('\n')}`);
+  console.log('     storage refused: the stage still clears and the notice shows');
+  await page.close();
+}
+
+/** The battle pauses when the window loses focus or the tab is hidden, and the clock stops (Review Focus 1). */
+async function checkPauseTriggers(browser) {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
+  const errors = watchErrors(page);
+  await page.goto(`${BASE}?debug=battle&stage=1&difficulty=normal&aircraft=EF-01`);
+  await page.waitForFunction(() => window.__aoe && window.__aoe.world && window.__aoe.world.time > 1, null, { timeout: 20000 });
+  const time = () => page.evaluate(() => window.__aoe.world.time);
+  const expectFrozen = async (why) => {
+    await page.locator('[data-overlay=pause]').waitFor({ timeout: 2000 }).catch(() => {
+      throw new Error(`${why} did not pause the battle`);
+    });
+    const t1 = await time();
+    await page.waitForTimeout(500);
+    if ((await time()) !== t1) throw new Error(`the clock kept running after ${why}`);
+  };
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  await expectFrozen('losing focus');
+  await page.click('[data-choice=resume]');
+  const t2 = await time();
+  await page.waitForTimeout(500);
+  if (!((await time()) > t2)) throw new Error('the clock did not run again after 再開');
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await expectFrozen('hiding the tab');
+  if (errors.length) throw new Error(`errors in pause checks:\n${errors.join('\n')}`);
+  console.log('     blur and hidden tab both pause with the clock stopped');
+  await page.close();
+}
+
+/** The HUD reuses its elements: after warm-up a running battle creates (almost) no new SVG nodes per second. */
+async function checkHudReuse(browser) {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
+  const errors = watchErrors(page);
+  await page.addInitScript(() => {
+    window.__svgCreated = 0;
+    const orig = Document.prototype.createElementNS;
+    Document.prototype.createElementNS = function (...args) {
+      window.__svgCreated++;
+      return orig.apply(this, args);
+    };
+  });
+  await page.goto(`${BASE}?debug=battle&stage=1&difficulty=normal&aircraft=EF-01`);
+  await page.waitForFunction(() => window.__aoe && window.__aoe.world && window.__aoe.world.time > 3, null, { timeout: 20000 });
+  const c1 = await page.evaluate(() => window.__svgCreated);
+  await page.waitForTimeout(1000);
+  const made = (await page.evaluate(() => window.__svgCreated)) - c1;
+  if (made > 5) throw new Error(`the HUD created ${made} SVG nodes in one second of battle`);
+  if (errors.length) throw new Error(`errors in HUD reuse check:\n${errors.join('\n')}`);
+  console.log(`     HUD: ${made} SVG nodes created in one second after warm-up`);
+  await page.close();
+}
+
+export const CHECKS = [['title', checkTitle], ['render', checkRender], ['audio', checkAudio], ['battle', checkBattle], ['flow', checkFlow], ['overlap', checkOverlap],
+  ['pointer-lock', checkPointerLock], ['storage', checkStorageRefused], ['pause', checkPauseTriggers], ['hud-reuse', checkHudReuse]];
 
 async function main() {
   const server = await preview({ preview: { port: PORT, strictPort: true }, logLevel: 'warn' });
   const browser = await chromium.launch();
   let failed = 0;
   try {
+    const only = process.env.SMOKE_ONLY?.split(',');
     for (const [name, fn] of CHECKS) {
+      if (only && !only.includes(name)) continue;
       try {
         await fn(browser);
         console.log(`ok   ${name}`);

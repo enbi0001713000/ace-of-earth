@@ -22,8 +22,12 @@ const CHOICES: Record<OverlayKind, [OverlayChoice, string][]> = {
   ],
 };
 
-/** A modal menu over the battle. Resolves with the chosen button; Esc on the pause menu means resume. */
-export function showOverlay(root: HTMLElement, kind: OverlayKind): Promise<OverlayChoice> {
+/**
+ * A modal menu over the battle. Resolves with the chosen button. Esc on the pause menu means resume,
+ * unless `escResumes` is false (mouse flight: only a click can take the pointer lock back).
+ */
+export function showOverlay(root: HTMLElement, kind: OverlayKind, opts: { escResumes?: boolean } = {}): Promise<OverlayChoice> {
+  const escResumes = opts.escResumes ?? true;
   return new Promise((resolve) => {
     const el = document.createElement('div');
     el.className = `overlay overlay-${kind}`;
@@ -52,7 +56,7 @@ export function showOverlay(root: HTMLElement, kind: OverlayKind): Promise<Overl
       resolve(c);
     };
     const onKey = (e: KeyboardEvent) => {
-      if (kind === 'pause' && e.key === 'Escape') {
+      if (kind === 'pause' && escResumes && e.key === 'Escape') {
         e.preventDefault();
         e.stopPropagation();
         done('resume');

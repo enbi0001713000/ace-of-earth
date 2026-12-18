@@ -23,6 +23,8 @@ export class InputManager {
   private flareQueued = false;
   private look = { x: 0, y: 0 };
   private lastRead = performance.now();
+  /** False while a menu is over the battle: clicks and keys then belong to the menu. */
+  private active = true;
 
   constructor(
     private readonly root: HTMLElement,
@@ -40,6 +42,23 @@ export class InputManager {
 
   get touchControls(): TouchControls | null {
     return this.touch?.controls ?? null;
+  }
+
+  /**
+   * Turns battle input on or off. Off (a pause/downed menu or a banner is up): held inputs are
+   * dropped, clicks no longer fire or grab the pointer, keys are left alone for the menu, and the
+   * pointer lock is let go so the menu can be clicked.
+   */
+  setActive(on: boolean): void {
+    this.active = on;
+    if (on) return;
+    this.releaseAll();
+    this.releasePointerLock();
+  }
+
+  /** Lets go of the pointer lock, if this battle holds it. */
+  releasePointerLock(): void {
+    if (document.pointerLockElement === this.root) document.exitPointerLock();
   }
 
   /** Asks for pointer lock (mouse flight); must be called from a user gesture. */
@@ -122,7 +141,7 @@ export class InputManager {
     for (const c of this.cleanup) c();
     this.cleanup.length = 0;
     this.touch?.controls.dispose();
-    if (document.pointerLockElement === this.root) document.exitPointerLock();
+    this.releasePointerLock();
   }
 
   private listen<K extends keyof WindowEventMap>(target: Window, type: K, fn: (e: WindowEventMap[K]) => void): void;
@@ -161,6 +180,7 @@ export class InputManager {
 
   private setupPc(): void {
     this.listen(window, 'keydown', (e) => {
+      if (!this.active) return;
       if (e.repeat) {
         if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
         return;
@@ -185,6 +205,7 @@ export class InputManager {
     });
     this.listen(window, 'keyup', (e) => this.keys.delete(e.code));
     this.listen(this.root, 'mousedown', (e) => {
+      if (!this.active) return;
       if (e.button === 0) {
         this.mouseGun = true;
         this.requestPointerLock();
