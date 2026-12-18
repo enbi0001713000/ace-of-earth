@@ -194,4 +194,13 @@ describe('World', () => {
   test('terrain is flat sea level for the phase 1 themes', () => {
     expect(makeWorld(1).terrainHeight(123, -456)).toBe(0);
   });
+
+  test('forceWin (debug) ends the mission as won on the next step', () => {
+    const w = makeWorld(1);
+    w.step(NEUTRAL_INPUT);
+    w.forceWin();
+    const ev = w.step(NEUTRAL_INPUT);
+    expect(ev).toContainEqual({ type: 'missionEnd', status: 'won' });
+    expect(w.status).toBe('won');
+  });
 });

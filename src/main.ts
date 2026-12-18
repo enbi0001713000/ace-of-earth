@@ -1,20 +1,18 @@
 import './ui/styles.css';
+import { App, browserStore } from './app';
 
 const root = document.getElementById('app')!;
 const params = new URLSearchParams(location.search);
+const debug = params.get('debug');
 
-function showTitle(): void {
-  root.innerHTML = `
-  <section class="title-screen">
-    <h1 data-testid="title">ACE OF EARTH</h1>
-    <p class="subtitle">地球防衛軍 航空隊</p>
-  </section>`;
+function start(): void {
+  void new App(root, browserStore(), { debug: debug === 'app' }).go({ name: 'title' });
 }
 
-if (params.has('debug')) {
+if (debug && debug !== 'app') {
   import('./debug').then(({ runDebug }) => {
-    if (!runDebug(params, root)) showTitle();
+    if (!runDebug(params, root)) start();
   });
 } else {
-  showTitle();
+  start();
 }

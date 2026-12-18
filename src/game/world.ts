@@ -221,6 +221,7 @@ export class World {
   private checkpoint: Checkpoint | null = null;
   private checkpointScore = 0;
   private readonly queued: WorldEvent[] = [];
+  private forcedWin = false;
 
   constructor(o: WorldOptions) {
     this.stage = o.stage;
@@ -326,16 +327,23 @@ export class World {
       ev.push({ type: 'explosion', pos: this.player.pos.clone(), size: 30 }, { type: 'playerDown' });
       return ev;
     }
-    const status = evaluateMission(this.stage.mission, {
-      allWavesCleared: this.allWavesCleared,
-      protectedHp: this.protectedHp(),
-      escortProgress: this.escortProgress(),
-    });
+    const status = this.forcedWin
+      ? 'won'
+      : evaluateMission(this.stage.mission, {
+          allWavesCleared: this.allWavesCleared,
+          protectedHp: this.protectedHp(),
+          escortProgress: this.escortProgress(),
+        });
     if (status !== 'running') {
       this._status = status;
       ev.push({ type: 'missionEnd', status });
     }
     return ev;
+  }
+
+  /** Debug/smoke only: the next step ends the mission as won. */
+  forceWin(): void {
+    this.forcedWin = true;
   }
 
   restoreCheckpoint(): void {

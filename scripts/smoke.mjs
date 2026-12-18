@@ -77,7 +77,40 @@ async function checkBattle(browser) {
   await page.close();
 }
 
-export const CHECKS = [['title', checkTitle], ['render', checkRender], ['audio', checkAudio], ['battle', checkBattle]];
+async function checkFlow(browser) {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
+  const errors = watchErrors(page);
+  await page.goto(`${BASE}?debug=app`);
+  await page.click('[data-testid=title]');
+  await page.click('[data-menu=story]');
+  // Stage 2 is still locked before stage 1 is cleared.
+  const stage2 = page.locator('[data-stage="2"]');
+  if (!(await stage2.isDisabled())) throw new Error('stage 2 should be locked at first');
+  if (!(await stage2.textContent()).includes('ステージ1をクリアすると解放')) throw new Error('stage 2 does not say how to unlock it');
+  await page.click('[data-stage="1"]');
+  await page.click('[data-aircraft="EF-01"]');
+  await page.click('[data-action=sortie]');
+  await page.click('[data-dialogue-action=skip]');
+  await page.click('[data-confirm=yes]');
+  await page.locator('[data-hud=hp]').waitFor({ state: 'visible', timeout: 10000 });
+  // Win at once, skip the debrief and read the result.
+  await page.waitForFunction(() => window.__aoe && typeof window.__aoe.forceWin === 'function');
+  await page.evaluate(() => window.__aoe.forceWin());
+  await page.locator('[data-dialogue-action=skip]').click({ timeout: 10000 });
+  await page.click('[data-confirm=yes]');
+  const rank = (await page.locator('[data-rank]').textContent({ timeout: 10000 }))?.trim();
+  if (!/^[SABCD]$/.test(rank ?? '')) throw new Error(`result rank was ${JSON.stringify(rank)}`);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/result.png` });
+  await page.click('[data-result=stages]');
+  if (await page.locator('[data-stage="2"]').isDisabled()) throw new Error('stage 2 should open after clearing stage 1');
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('ace-of-earth/save')));
+  if (!saved.records['1']) throw new Error('the stage 1 record was not saved');
+  if (errors.length) throw new Error(`errors in the flow:\n${errors.join('\n')}`);
+  console.log(`     flow: stage 1 cleared with rank ${rank}`);
+  await page.close();
+}
+
+export const CHECKS = [['title', checkTitle], ['render', checkRender], ['audio', checkAudio], ['battle', checkBattle], ['flow', checkFlow]];
 
 async function main() {
   const server = await preview({ preview: { port: PORT, strictPort: true }, logLevel: 'warn' });
