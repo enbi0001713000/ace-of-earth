@@ -43,7 +43,18 @@ async function checkRender(browser) {
   }
 }
 
-export const CHECKS = [['title', checkTitle], ['render', checkRender]];
+async function checkAudio(browser) {
+  const page = await browser.newPage();
+  const errors = watchErrors(page);
+  await page.goto(`${BASE}?debug=audio`);
+  await page.click('[data-testid=audio-run]');
+  await page.waitForFunction(() => document.querySelector('[data-testid=audio-state]')?.textContent === 'done', null, { timeout: 10000 });
+  await page.waitForTimeout(500);
+  if (errors.length) throw new Error(`errors in audio:\n${errors.join('\n')}`);
+  await page.close();
+}
+
+export const CHECKS = [['title', checkTitle], ['render', checkRender], ['audio', checkAudio]];
 
 async function main() {
   const server = await preview({ preview: { port: PORT, strictPort: true }, logLevel: 'warn' });

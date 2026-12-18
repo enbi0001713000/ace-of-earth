@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { THEME_IDS, type ThemeId } from './core/types';
 import { GameRenderer } from './render/renderer';
 import { buildModel, type ModelId } from './render/models';
+import { AudioEngine, type BgmMood, type Loop, type Sfx } from './audio/engine';
 
 declare global {
   interface Window {
@@ -50,12 +51,39 @@ function renderShowcase(root: HTMLElement, theme: ThemeId): void {
   window.__aoe = { drawCalls: () => renderer.drawCalls };
 }
 
+/** `?debug=audio`: a button that plays every effect, loop and BGM mood, for smoke tests and ears. */
+function audioCheck(root: HTMLElement): void {
+  root.innerHTML = '<button data-testid="audio-run" style="font-size:24px;margin:40px">音を鳴らす</button><p data-testid="audio-state">idle</p>';
+  const state = root.querySelector('[data-testid=audio-state]')!;
+  const engine = new AudioEngine();
+  root.querySelector('button')!.addEventListener('click', async () => {
+    await engine.unlock();
+    const sfx: Sfx[] = ['gun', 'missile', 'lockTick', 'lockDone', 'explosion', 'hit', 'flare', 'checkpoint', 'ui', 'uiConfirm'];
+    sfx.forEach((s) => engine.play(s));
+    const loops: Loop[] = ['engine', 'warnLock', 'warnMissile'];
+    loops.forEach((l) => engine.startLoop(l));
+    engine.setEngine(0.9);
+    const moods: BgmMood[] = ['title', 'sortie', 'tension', 'storm', 'victory'];
+    for (const m of moods) {
+      engine.playBgm(m);
+      await new Promise((r) => setTimeout(r, 300));
+    }
+    loops.forEach((l) => engine.stopLoop(l));
+    engine.stopBgm();
+    state.textContent = 'done';
+  });
+}
+
 /** Handles `?debug=…` URLs; returns false when the URL is not a debug URL. */
 export function runDebug(params: URLSearchParams, root: HTMLElement): boolean {
   const mode = params.get('debug');
   if (mode === 'render') {
     const t = params.get('theme') as ThemeId | null;
     renderShowcase(root, t && (THEME_IDS as readonly string[]).includes(t) ? t : 'ocean-day');
+    return true;
+  }
+  if (mode === 'audio') {
+    audioCheck(root);
     return true;
   }
   return false;
