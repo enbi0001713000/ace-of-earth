@@ -193,7 +193,7 @@ export class World {
 
   private readonly stage: StageDef;
   private readonly difficulty: Difficulty;
-  private readonly aircraft: AircraftDef;
+  readonly aircraft: AircraftDef;
   private readonly assists: Assists;
   private readonly rng: () => number;
   private readonly waves: WaveDirector;

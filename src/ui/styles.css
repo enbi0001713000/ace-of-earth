@@ -25,3 +25,13 @@ html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: non
 }
 .title-screen h1 { margin: 0; font-size: clamp(36px, 9vw, 88px); letter-spacing: 0.08em; font-weight: 800; text-shadow: 0 4px 24px rgba(0,0,0,0.6); }
 .title-screen .subtitle { margin-top: 8px; color: var(--muted); letter-spacing: 0.3em; }
+
+.game-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  display: block;
+  touch-action: none;
+}

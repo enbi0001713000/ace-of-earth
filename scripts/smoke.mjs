@@ -27,7 +27,23 @@ async function checkTitle(browser) {
   await page.close();
 }
 
-export const CHECKS = [['title', checkTitle]];
+const SHOTS = process.env.SMOKE_SHOTS; // optional directory for screenshots
+
+async function checkRender(browser) {
+  for (const theme of ['ocean-day', 'harbor-dusk', 'storm-ocean']) {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
+    const errors = watchErrors(page);
+    await page.goto(`${BASE}?debug=render&theme=${theme}`);
+    await page.waitForFunction(() => window.__aoe && window.__aoe.drawCalls() > 0, null, { timeout: 20000 });
+    const calls = await page.evaluate(() => window.__aoe.drawCalls());
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/render-${theme}.png` });
+    if (errors.length) throw new Error(`errors on ${theme}:\n${errors.join('\n')}`);
+    console.log(`     ${theme}: ${calls} draw calls`);
+    await page.close();
+  }
+}
+
+export const CHECKS = [['title', checkTitle], ['render', checkRender]];
 
 async function main() {
   const server = await preview({ preview: { port: PORT, strictPort: true }, logLevel: 'warn' });
