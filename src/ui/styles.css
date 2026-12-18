@@ -35,3 +35,59 @@ html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: non
   display: block;
   touch-action: none;
 }
+
+/* ---- touch controls ---- */
+.touch-layer {
+  position: fixed;
+  inset: 0;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  z-index: 20;
+}
+.touch-btn {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 56px;
+  min-height: 56px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.75);
+  background: rgba(10, 22, 40, 0.42);
+  color: #fff;
+  font: 700 14px/1 system-ui, sans-serif;
+  letter-spacing: 0.05em;
+  touch-action: none;
+  box-sizing: border-box;
+}
+.touch-btn.held { background: rgba(255, 196, 64, 0.55); border-color: #ffd36b; }
+.touch-btn.disabled { opacity: 0.4; }
+.touch-gun { width: 84px; height: 84px; right: calc(var(--safe-right) + 20px); bottom: calc(var(--safe-bottom) + 20px); font-size: 16px; }
+.touch-missile { width: 66px; height: 66px; right: calc(var(--safe-right) + 116px); bottom: calc(var(--safe-bottom) + 28px); }
+.touch-flare { width: 56px; height: 56px; right: calc(var(--safe-right) + 34px); bottom: calc(var(--safe-bottom) + 116px); }
+.touch-accel, .touch-decel { width: 60px; height: 56px; border-radius: 14px; right: calc(var(--safe-right) + 120px); }
+.touch-accel { bottom: calc(var(--safe-bottom) + 164px); }
+.touch-decel { bottom: calc(var(--safe-bottom) + 102px); }
+.touch-view, .touch-pause { width: 56px; height: 56px; border-radius: 14px; top: calc(var(--safe-top) + 10px); }
+.touch-pause { right: calc(var(--safe-right) + 12px); font-size: 18px; }
+.touch-view { right: calc(var(--safe-right) + 76px); }
+.stick-base {
+  display: none;
+  position: absolute;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.45);
+  background: rgba(255, 255, 255, 0.08);
+  pointer-events: none;
+}
+.stick-knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 44px;
+  height: 44px;
+  margin: -22px 0 0 -22px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.55);
+}
