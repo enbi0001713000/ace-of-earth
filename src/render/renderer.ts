@@ -16,7 +16,7 @@ interface Tracked {
   kind: EntityKind;
 }
 
-const BASE_FAR = 12000;
+export const BASE_FAR = 12000;
 const LOOK_YAW = (150 * Math.PI) / 180;
 const LOOK_PITCH = (60 * Math.PI) / 180;
 const THIRD_BACK = 40;
@@ -252,7 +252,9 @@ export class GameRenderer {
     const right = get('right');
     right.position.set(halfW * 0.82, 0, -d);
     right.rotation.z = 0.35;
-    for (let i = 0; i < 4; i++) get(`gauge${i}`).position.set((i - 1.5) * 0.11, -halfH + 0.07, -d + 0.01);
+    // Two gauges each side of the dash centre, which the HUD radar covers.
+    const gaugeX = [-0.36, -0.25, 0.25, 0.36];
+    for (let i = 0; i < 4; i++) get(`gauge${i}`).position.set(gaugeX[i] * halfW, -halfH + 0.07, -d + 0.01);
   }
 
   render(): void {

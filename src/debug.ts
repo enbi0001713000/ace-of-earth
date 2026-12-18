@@ -1,5 +1,8 @@
 import * as THREE from 'three';
-import { THEME_IDS, type ThemeId } from './core/types';
+import { DIFFICULTIES, THEME_IDS, type Difficulty, type ThemeId } from './core/types';
+import { DEFAULT_SETTINGS } from './core/settings';
+import { AIRCRAFT, STAGES } from './data';
+import { runBattle } from './battle/session';
 import { GameRenderer } from './render/renderer';
 import { buildModel, type ModelId } from './render/models';
 import { AudioEngine, type BgmMood, type Loop, type Sfx } from './audio/engine';
@@ -120,12 +123,54 @@ function hudShowcase(root: HTMLElement, warn: string | null): void {
   window.__aoe = { drawCalls: () => renderer.drawCalls };
 }
 
+/** `?debug=battle&stage=1&difficulty=normal&aircraft=EF-01`: straight into a sortie with default settings. */
+async function battleDebug(root: HTMLElement, params: URLSearchParams): Promise<void> {
+  root.innerHTML = '';
+  const stage = STAGES.find((s) => s.no === Number(params.get('stage'))) ?? STAGES[0];
+  const d = params.get('difficulty');
+  const difficulty: Difficulty = d && (DIFFICULTIES as readonly string[]).includes(d) ? (d as Difficulty) : 'normal';
+  const aircraft = AIRCRAFT.find((a) => a.id === params.get('aircraft')) ?? AIRCRAFT[0];
+  const audio = new AudioEngine();
+  addEventListener('pointerdown', () => void audio.unlock(), { once: true });
+  addEventListener('keydown', () => void audio.unlock(), { once: true });
+  const settings = { ...DEFAULT_SETTINGS };
+  for (;;) {
+    const outcome = await runBattle(
+      {
+        root,
+        audio,
+        settings,
+        onSettings: async () => settings,
+        onDebug: ({ world, renderer }) => {
+          window.__aoe = { drawCalls: () => renderer.drawCalls, world, renderer };
+        },
+      },
+      stage,
+      difficulty,
+      aircraft,
+    );
+    if (outcome.kind === 'restart') continue;
+    root.innerHTML = '';
+    const p = document.createElement('pre');
+    p.dataset.testid = 'battle-outcome';
+    p.style.cssText = 'color:#fff;font-size:18px;margin:40px';
+    p.textContent = JSON.stringify(outcome, null, 2);
+    root.appendChild(p);
+    window.__aoe = { drawCalls: () => 0, outcome };
+    return;
+  }
+}
+
 /** Handles `?debug=…` URLs; returns false when the URL is not a debug URL. */
 export function runDebug(params: URLSearchParams, root: HTMLElement): boolean {
   const mode = params.get('debug');
   if (mode === 'render') {
     const t = params.get('theme') as ThemeId | null;
     renderShowcase(root, t && (THEME_IDS as readonly string[]).includes(t) ? t : 'ocean-day');
+    return true;
+  }
+  if (mode === 'battle') {
+    void battleDebug(root, params);
     return true;
   }
   if (mode === 'hud') {

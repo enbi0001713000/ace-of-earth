@@ -43,6 +43,8 @@ export interface Environment {
 }
 
 const TILE = 4000;
+const SKY_RADIUS = 1000;
+const SUN_DISTANCE = 900;
 
 function seeded(seed: number): () => number {
   let a = seed;
@@ -69,8 +71,11 @@ function skyDome(theme: ThemeDef): THREE.Mesh {
       void main() { float h = clamp(vDir.y, 0.0, 1.0); vec3 c = mix(horizon, top, pow(h, 0.6));
       if (vDir.y < 0.0) c = horizon; gl_FragColor = vec4(c + flash * vec3(0.55, 0.6, 0.7), 1.0); }`,
   });
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(10000, 32, 16), mat);
-  dome.renderOrder = -1;
+  // Small and drawn first without writing depth, so everything else draws over it; it must stay inside
+  // the far plane at every quality level or its middle gets clipped away.
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(SKY_RADIUS, 32, 16), mat);
+  dome.name = 'sky';
+  dome.renderOrder = -2;
   dome.frustumCulled = false;
   return dome;
 }
@@ -194,7 +199,13 @@ export function buildEnvironment(
   const dome = skyDome(theme);
   group.add(dome);
 
-  const sunDisc = new THREE.Mesh(new THREE.CircleGeometry(theme.storm ? 0 : 380, 32), new THREE.MeshBasicMaterial({ color: theme.sun, fog: false }));
+  const sunDisc = new THREE.Mesh(
+    new THREE.CircleGeometry(theme.storm ? 0 : SUN_DISTANCE * 0.042, 32),
+    new THREE.MeshBasicMaterial({ color: theme.sun, fog: false, depthWrite: false }),
+  );
+  sunDisc.name = 'sun';
+  sunDisc.renderOrder = -1;
+  sunDisc.frustumCulled = false;
   const sunDir = new THREE.Vector3(...theme.sunDir).normalize();
   group.add(sunDisc);
 
@@ -225,7 +236,7 @@ export function buildEnvironment(
     update(dt, camera) {
       const cam = camera.position;
       dome.position.copy(cam);
-      sunDisc.position.copy(cam).addScaledVector(sunDir, 9000);
+      sunDisc.position.copy(cam).addScaledVector(sunDir, SUN_DISTANCE);
       sunDisc.lookAt(cam);
       sea.position.set(cam.x, 0, cam.z);
       caps.position.set(Math.round(cam.x / TILE) * TILE, 0, Math.round(cam.z / TILE) * TILE);

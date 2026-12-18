@@ -5,7 +5,7 @@ import type { Blip, BlipKind } from './radar';
 export interface HudExtras {
   /** Screen position of the lock target, if any. */
   lockNdc?: { x: number; y: number } | null;
-  /** Where the guns point (third-person view); defaults to the screen centre. */
+  /** Where the guns point (third-person view). Omitted: the screen centre; null: hidden. */
   aimNdc?: { x: number; y: number } | null;
   /** Edge arrow toward the nearest missile chasing the player. */
   missileArrow?: Arrow | null;
@@ -127,7 +127,8 @@ export class Hud {
     if (s.protected) (objBar.querySelector('i') as HTMLElement).style.width = `${(s.protected.hp / s.protected.max) * 100}%`;
 
     // Reticle, lock box and nose marker.
-    this.place(this.q('reticle'), extras.aimNdc ?? { x: 0, y: 0 });
+    // undefined = screen centre; null = hidden (e.g. while looking around).
+    this.place(this.q('reticle'), extras.aimNdc === undefined ? { x: 0, y: 0 } : extras.aimNdc);
     const lock = this.q('lock');
     this.place(lock, s.lock.targetId !== null ? extras.lockNdc : null);
     lock.classList.toggle('locked', s.lock.locked);

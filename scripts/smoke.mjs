@@ -54,7 +54,30 @@ async function checkAudio(browser) {
   await page.close();
 }
 
-export const CHECKS = [['title', checkTitle], ['render', checkRender], ['audio', checkAudio]];
+async function checkBattle(browser) {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
+  const errors = watchErrors(page);
+  await page.goto(`${BASE}?debug=battle&stage=1&difficulty=normal&aircraft=EF-01`);
+  await page.waitForTimeout(3000);
+  if (!(await page.locator('[data-hud=hp]').isVisible())) throw new Error('HUD hp bar is not visible');
+  const calls = await page.evaluate(() => (window.__aoe ? window.__aoe.drawCalls() : 0));
+  if (!(calls > 0)) throw new Error(`draw calls were ${calls}`);
+  const time = await page.evaluate(() => (window.__aoe && window.__aoe.world ? window.__aoe.world.time : -1));
+  if (!(time >= 2)) throw new Error(`world time was ${time} after 3 s`);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/battle.png` });
+  // Downed -> "checkpoint" brings the player back with full HP and the clock running.
+  await page.evaluate(() => { window.__aoe.world.player.hp = 0; });
+  await page.locator('[data-overlay=downed]').waitFor({ timeout: 5000 });
+  await page.click('[data-choice=checkpoint]');
+  await page.waitForTimeout(800);
+  const back = await page.evaluate(() => ({ hp: window.__aoe.world.player.hp, max: window.__aoe.world.player.maxHp, t: window.__aoe.world.time, retries: window.__aoe.world.retries }));
+  if (back.hp !== back.max || back.retries !== 1 || !(back.t > time)) throw new Error(`checkpoint restore went wrong: ${JSON.stringify(back)}`);
+  if (errors.length) throw new Error(`errors in battle:\n${errors.join('\n')}`);
+  console.log(`     battle: ${calls} draw calls, t=${time.toFixed(1)}s`);
+  await page.close();
+}
+
+export const CHECKS = [['title', checkTitle], ['render', checkRender], ['audio', checkAudio], ['battle', checkBattle]];
 
 async function main() {
   const server = await preview({ preview: { port: PORT, strictPort: true }, logLevel: 'warn' });
