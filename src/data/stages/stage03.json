@@ -1,0 +1,28 @@
+{
+  "no": 3,
+  "title": "嵐の輸送路",
+  "mission": "escort",
+  "theme": "storm-ocean",
+  "wingmen": ["shota"],
+  "parTime": 230,
+  "targetScore": 1900,
+  "enemyFireInterval": 2.44,
+  "enemyStatMul": 1.08,
+  "protectedHp": 800,
+  "escortSpeed": 60,
+  "escortPath": [[0, 450, 2600], [-2200, 450, 1200], [-1800, 450, -1500], [1200, 450, -2300], [2800, 450, -200], [1500, 450, 2200]],
+  "waves": [
+    { "groups": [
+      { "kind": "fighter", "count": 2, "position": [-2500, 700, -500], "formation": "line", "target": "protected" },
+      { "kind": "fighter", "count": 2, "position": [2000, 800, -1500], "formation": "line" }
+    ] },
+    { "startsAfter": 70, "groups": [
+      { "kind": "fighter", "count": 3, "position": [2800, 700, -2500], "formation": "line", "target": "protected" },
+      { "kind": "fighter", "count": 3, "position": [-2800, 900, -2500], "formation": "vee", "delay": 5 }
+    ] },
+    { "startsAfter": 70, "boss": true, "groups": [
+      { "kind": "leader", "count": 1, "position": [3200, 1000, 1500], "formation": "line" },
+      { "kind": "fighter", "count": 3, "position": [3000, 900, 1800], "formation": "vee", "target": "protected" }
+    ] }
+  ]
+}

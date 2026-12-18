@@ -1,0 +1,5 @@
+{
+  "easy": { "enemyHp": 0.8, "enemyDamage": 0.5, "fireInterval": 1.4, "missileFreq": 0.5 },
+  "normal": { "enemyHp": 1.0, "enemyDamage": 1.0, "fireInterval": 1.0, "missileFreq": 1.0 },
+  "hard": { "enemyHp": 1.2, "enemyDamage": 1.4, "fireInterval": 0.8, "missileFreq": 1.3 }
+}

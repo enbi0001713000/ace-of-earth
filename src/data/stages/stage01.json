@@ -1,0 +1,25 @@
+{
+  "no": 1,
+  "title": "蒼空の警鐘",
+  "mission": "intercept",
+  "theme": "ocean-day",
+  "wingmen": ["mio"],
+  "parTime": 230,
+  "targetScore": 2200,
+  "enemyFireInterval": 2.6,
+  "enemyStatMul": 1.0,
+  "waves": [
+    { "groups": [
+      { "kind": "fighter", "count": 4, "position": [0, 800, -2200], "formation": "vee" },
+      { "kind": "fighter", "count": 2, "position": [1800, 900, -2600], "formation": "line", "delay": 8 }
+    ] },
+    { "groups": [
+      { "kind": "fighter", "count": 4, "position": [-2200, 900, -1500], "formation": "line" },
+      { "kind": "fighter", "count": 4, "position": [2200, 700, -1800], "formation": "line", "delay": 6 }
+    ] },
+    { "boss": true, "groups": [
+      { "kind": "leader", "count": 1, "position": [0, 1000, -2800], "formation": "line" },
+      { "kind": "fighter", "count": 4, "position": [0, 1000, -2600], "formation": "vee" }
+    ] }
+  ]
+}

@@ -1,0 +1,8 @@
+[
+  { "id": "hayato", "name": "神崎 隼人", "callsign": "ファルコン", "role": "主人公・エースパイロット", "alias": "隼人" },
+  { "id": "mio", "name": "白瀬 澪", "callsign": "スノウ", "role": "僚機・冷静な狙撃手", "alias": "澪" },
+  { "id": "shota", "name": "大空 翔太", "callsign": "スパーク", "role": "僚機・熱血の若手", "alias": "翔太" },
+  { "id": "tachibana", "name": "橘 厳一郎", "callsign": "司令", "role": "地球防衛軍 航空司令", "alias": "橘" },
+  { "id": "hikari", "name": "星野 ひかり", "callsign": "ひかり", "role": "管制オペレーター", "alias": "ひかり" },
+  { "id": "weiss", "name": "ヴァイス・クロイツ", "callsign": "ヴァイス", "role": "反乱軍のエース。隼人の士官学校の同期で親友だった", "alias": "ヴァイス" }
+]
